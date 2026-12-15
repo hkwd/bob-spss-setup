@@ -1,6 +1,6 @@
 # bob-spss-setup
 
-IBM Bob のグローバル領域に、SPSS Modeler 用のツール一式を導入する PowerShell スクリプトです。ユーザー単位（管理者権限なし）で入り、**Git は不要**です。ソースは GitHub の zip で取得します。
+IBM Bob のグローバル領域に、SPSS Modeler 用のツール一式を導入する PowerShell スクリプトです。ユーザー単位（管理者権限なし）で入ります。Git は**任意**です（スキルの管理にだけ使います）。MCP と strcodec は GitHub の zip で取得します。
 
 ## 入るもの
 
@@ -32,7 +32,7 @@ MCP サーバーは `%USERPROFILE%\.bob\settings\mcp.json` に登録します。
 | IBM Bob | IDE が入っていること | `%USERPROFILE%\.bob` が無ければ、スクリプトが作る |
 | SPSS Modeler Client | 18.5 以上 | `clemb.exe` を使う。無い PC では導入は進むが、ストリームの処理ができない |
 
-Git、Node.js、管理者権限は不要です。
+Node.js、管理者権限は不要です。Git は任意です（あれば、スキルを git で管理できます。下の「スキルの管理」）。
 
 ### ネットワーク到達先（`-Check` で確認）
 
@@ -102,9 +102,51 @@ Unblock-File .\Install-BobSpssGlobal.ps1
 | `-SkipPip` / `-SkipPlaywright` | pip や Chromium の取得を省く |
 | `-InstallHooks` | strcodec のフックを `%USERPROFILE%\.bob\settings.json` に追加（**実験的**） |
 
-### spss-stream-build を git で管理している場合
+### スキル（spss-stream-build）の管理
 
-`%USERPROFILE%\.bob\skills\spss-stream-build` に `.git` があれば、スクリプトは SKILL.md に触りません。更新は、そのフォルダで `git pull` します。
+スキルは、利用者がそれぞれ直して使うことを想定しています。**導入スクリプトは、すでにある SKILL.md を上書きしません。** 内容が GitHub の版と違っていても、同じです。
+
+| 状況 | スクリプトの動き |
+|---|---|
+| SKILL.md が無い、Git あり | `git clone` で導入する（履歴付き） |
+| SKILL.md が無い、Git なし | GitHub から SKILL.md を取得して置く |
+| SKILL.md がある、Git あり、`.git` が無い | **そのまま残し**、そのフォルダにローカルの git を作って、今の内容を最初のコミット（baseline）にする |
+| `.git` があってコミットがある | 何も触らない |
+| SKILL.md がある、Git なし | そのまま残す。変更の履歴は残らない |
+
+直した内容は、スキルのフォルダで、普通の git で管理できます。
+
+```powershell
+cd "$env:USERPROFILE\.bob\skills\spss-stream-build"
+git add SKILL.md
+git commit -m "直した内容"
+```
+
+ローカルの git には、`user.name` と `user.email` が未設定の場合に限り、そのフォルダ内だけの仮の値（`ユーザー名@localhost`）を入れます。グローバルの git 設定は変えません。
+
+#### 最新版を取り込む
+
+clone で入れた場合は、`git pull` です（直した内容と衝突したら、git の通常の手順で解消します）。
+
+baseline から始めた場合は、履歴が上流とつながっていないので、`git merge` は使えません（SKILL.md が両方で「追加」扱いになり、毎回衝突します）。代わりに、3 者のファイルを突き合わせます。
+
+```powershell
+cd "$env:USERPROFILE\.bob\skills\spss-stream-build"
+git remote add upstream https://github.com/hkwd/spss-stream-build.git   # 初回だけ
+git fetch upstream
+
+# 元（あなたが直す前の配布版）、上流の最新、あなたの版
+git show <元のコミット>:SKILL.md > "$env:TEMP\base.md"
+git show upstream/main:SKILL.md  > "$env:TEMP\theirs.md"
+git merge-file SKILL.md "$env:TEMP\base.md" "$env:TEMP\theirs.md"
+```
+
+- `<元のコミット>` は、あなたが直す前の配布版にあたる、上流のコミットです。`git log upstream/main --oneline` で探します。初めて取り込むときは、導入した時期に近いものを選びます。
+- 終了コードが 0 なら、あなたの直した内容と上流の更新が、そのまま合わさります。正の数は衝突の数で、SKILL.md に `<<<<<<<`、`=======`、`>>>>>>>` が入るので、直したところを確認して手で解消してください。
+- 取り込んだ内容は、`git add SKILL.md` と `git commit` で記録します。次回の「元」は、今回取り込んだ上流のコミットになります。
+- 取り込む前に、`git commit` で今の内容を残しておくと、やり直せます。
+
+`-SkillSource <file>` で、手元の SKILL.md を新規導入の元にすることもできます。
 
 ## SPSS Modeler のバージョンとパス
 

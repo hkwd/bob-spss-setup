@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Install the SPSS Modeler toolset into IBM Bob's GLOBAL scope (%USERPROFILE%\.bob). Git is NOT required.
+  Install the SPSS Modeler toolset into IBM Bob's GLOBAL scope (%USERPROFILE%\.bob). Git is optional.
 
 .DESCRIPTION
   Components (all installed per-user; no admin rights needed):
@@ -9,7 +9,9 @@
     strcodec  : strcodec + skills spss-str-decode / spss-str-rebuild -> %USERPROFILE%\.bob\strcodec, \.bob\skills
     skill     : spss-stream-build skill                              -> %USERPROFILE%\.bob\skills\spss-stream-build
   MCP servers are registered in %USERPROFILE%\.bob\settings\mcp.json (other entries are preserved, backup is made).
-  Sources are downloaded as GitHub zip archives (no git). Re-running updates everything (idempotent).
+  MCP servers and strcodec are downloaded as GitHub zip archives. Re-running updates them (idempotent).
+  The spss-stream-build skill is meant to be edited by each user: an existing SKILL.md is never overwritten.
+  If git is installed, the skill is cloned on first install, and an existing SKILL.md is put under local git.
 
 .EXAMPLE
   .\Install-BobSpssGlobal.ps1 -Check                      # prerequisite check only, changes nothing
@@ -175,7 +177,7 @@ function Test-Prereq {
     } catch { }
 
     $git = Get-Command git -ErrorAction SilentlyContinue
-    if ($git) { Add-Result 'Git' 'INFO' 'present, but NOT used by this script' } else { Add-Result 'Git' 'INFO' 'not installed - not needed' }
+    if ($git) { Add-Result 'Git' 'INFO' 'present: used only for the spss-stream-build skill (clone / track your edits)' } else { Add-Result 'Git' 'INFO' 'not installed - optional (the skill is then installed as a plain file)' }
 
     $all = @(Get-ClembCandidates)
     foreach ($c in $all) {
@@ -420,10 +422,53 @@ function Install-ModelBuildSkill {
     $dir = Join-Path $BobHome 'skills\spss-stream-build'
     $dst = Join-Path $dir 'SKILL.md'
     Step "spss-stream-build  ->  $dst"
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    $repoUrl = 'https://github.com/hkwd/spss-stream-build.git'
+
+    # A git working folder that already has commits is left completely alone.
     if (Test-Path (Join-Path $dir '.git')) {
-        Say '  existing git clone detected: SKILL.md left as-is (update with "git pull")' Yellow
-        Add-Result 'spss-stream-build skill' 'OK' 'git clone detected: left as-is (update with git pull)'
+        $hasCommit = $false
+        if ($git) { $hc = Invoke-Native 'git' @('-C', $dir, 'rev-parse', '--verify', '-q', 'HEAD') -Quiet; $hasCommit = ($hc.Code -eq 0) }
+        if ($hasCommit -or -not $git) {
+            Say '  existing git clone detected: SKILL.md left as-is (update with "git pull")' Yellow
+            Add-Result 'spss-stream-build skill' 'OK' 'git clone detected: left as-is (update with git pull)'
+            return
+        }
+        # a .git without any commit: fall through and record the current SKILL.md as the baseline
+    }
+
+    # The skill is meant to be edited by each user, so an existing SKILL.md is NEVER overwritten.
+    if (Test-Path $dst) {
+        $isGit = $false
+        if ($git) {
+            Say '  existing SKILL.md found (not overwritten). Putting it under local git so your edits are tracked'
+            $r = Invoke-Native 'git' @('-C', $dir, 'init', '-q') -Quiet
+            if ($r.Code -eq 0) {
+                $r = Invoke-Native 'git' @('-C', $dir, 'status', '--porcelain') -Quiet
+                if ($r.Code -eq 0 -and $r.Out) {
+                    # per-repo identity only when none is configured; never touches global git settings
+                    $nm = Invoke-Native 'git' @('-C', $dir, 'config', 'user.name') -Quiet
+                    if (-not $nm.Out) { $null = Invoke-Native 'git' @('-C', $dir, 'config', 'user.name', $env:USERNAME) -Quiet }
+                    $em = Invoke-Native 'git' @('-C', $dir, 'config', 'user.email') -Quiet
+                    if (-not $em.Out) { $null = Invoke-Native 'git' @('-C', $dir, 'config', 'user.email', "$($env:USERNAME)@localhost") -Quiet }
+                    $null = Invoke-Native 'git' @('-C', $dir, 'add', 'SKILL.md') -Quiet
+                    $c = Invoke-Native 'git' @('-C', $dir, 'commit', '-q', '-m', 'Baseline: SKILL.md as found by the installer') -Quiet
+                    $isGit = ($c.Code -eq 0)
+                } else { $isGit = ($r.Code -eq 0) }
+            }
+        }
+        $note = if ($isGit) { 'kept your SKILL.md, now tracked by local git' } else { 'kept your SKILL.md (not overwritten; git not available to track it)' }
+        Add-Result 'spss-stream-build skill' 'OK' "$note. Latest: $repoUrl"
         return
+    }
+
+    # First install: no SKILL.md yet.
+    if ($git -and -not $SkillSource -and -not $ZipDir) {
+        Say "  git clone $repoUrl"
+        $r = Invoke-Native 'git' @('clone', '--quiet', '--branch', $Ref, $repoUrl, $dir) -Quiet
+        if ($r.Code -eq 0 -and (Test-Path $dst)) { Add-Result 'spss-stream-build skill' 'OK' 'installed by git clone (your edits can be tracked with git)'; return }
+        Say "  git clone failed ($($r.Out)); falling back to a plain download" Yellow
+        if (Test-Path $dir) { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
     }
     New-Item -ItemType Directory -Force -Path $Work | Out-Null
     $tmp = Join-Path $Work 'spss-stream-build.SKILL.md'
@@ -438,8 +483,6 @@ function Install-ModelBuildSkill {
     }
     if ((Get-Item $tmp).Length -lt 200) { throw 'downloaded SKILL.md looks empty' }
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    if ((Test-Path $dst) -and ((Get-FileHash $dst).Hash -eq (Get-FileHash $tmp).Hash)) { Add-Result 'spss-stream-build skill' 'OK' 'already up to date'; return }
-    if (Test-Path $dst) { Backup-File $dst }
     Copy-Item -LiteralPath $tmp -Destination $dst -Force
     Add-Result 'spss-stream-build skill' 'OK' "installed from $from"
 }
@@ -526,7 +569,7 @@ for n, v in sorted(seen.items()):
 }
 
 # ----------------------------------------------------------------- main
-Say "Bob global setup (git not required)   target: $BobHome" White
+Say "Bob global setup (git optional)   target: $BobHome" White
 Test-Prereq
 
 if ($Audit) {

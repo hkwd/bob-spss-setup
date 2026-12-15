@@ -48,7 +48,12 @@ Git、Node.js、uv、管理者権限は不要です。
 
 ## 導入
 
+スクリプトを置いたフォルダで、PowerShell を開きます。
+
 ```powershell
+# 0) ブラウザや zip でダウンロードした場合だけ: 「ダウンロードしたファイル」の印を外す
+Unblock-File .\Install-BobSpssGlobal.ps1
+
 # 1) 前提の確認だけ（何も変更しない）
 .\Install-BobSpssGlobal.ps1 -Check
 
@@ -58,7 +63,24 @@ Git、Node.js、uv、管理者権限は不要です。
 # 3) Bob を再起動し、MCP パネルに ibm-docs と spss-clemb-mcp が出ることを確認
 ```
 
-実行ポリシーは `RemoteSigned` で足ります。`-ExecutionPolicy Bypass` は使わないでください。ダウンロードしたファイルが拒否されたら、`Unblock-File .\Install-BobSpssGlobal.ps1` を実行します。
+別のフォルダから実行する場合は、`.\` の代わりにスクリプトのパスを書きます（例: `& "$env:USERPROFILE\Downloads\Install-BobSpssGlobal.ps1" -Check`）。`Unblock-File` も同じパスにします。
+
+### 「デジタル署名されていません」で止まったとき
+
+次のエラーが出たら、ダウンロードしたファイルに「インターネット由来」の印が付いているためです。スクリプトの不具合ではありません。
+
+```
+ファイル ...\Install-BobSpssGlobal.ps1 はデジタル署名されていません。このスクリプトは現在のシステムでは実行できません。
+```
+
+実行ポリシーが `RemoteSigned`（Windows PowerShell の既定）のとき、ダウンロードした署名なしのスクリプトは実行できません。次のどちらかで、**そのファイルだけ**の印を外してください。
+
+- `Unblock-File .\Install-BobSpssGlobal.ps1` を実行する
+- ファイルを右クリック →「プロパティ」→ 全般タブ下部の「許可する」にチェックして OK
+
+`git clone` で取得したファイルには、この印が付かないので、この手順は要りません。
+
+実行ポリシーは `RemoteSigned` のままで足ります。`-ExecutionPolicy Bypass` や、実行ポリシーの全体変更はしないでください。
 
 再実行すると更新になります。次のファイルは、利用者が編集したものとして**上書きしません**。
 

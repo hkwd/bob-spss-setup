@@ -15,26 +15,24 @@ MCP サーバーは `%USERPROFILE%\.bob\settings\mcp.json` に登録します。
 
 ## 前提条件
 
-### 必須
+### 導入に必須（無いと止まる）
+
+| 項目 | 要件 |
+|---|---|
+| OS | Windows 10/11 |
+| PowerShell | 5.1 以上（Windows 標準） |
+| Python | **3.12 以上**、**64bit**。python.org 版を推奨。PATH で `python` が動くこと。pip（`python -m pip`）も含む |
+| VC++ ランタイム | 2015–2022（x64）。python.org 版の Python なら同梱。Microsoft Store 版や埋め込み版では、`ImportError: DLL load failed` になるので <https://aka.ms/vs/17/release/vc_redist.x64.exe> を入れる（管理者権限が必要） |
+| ネットワーク | GitHub、PyPI、Playwright の CDN に届くこと（下の「到達先」）。届かない PC は、`-ZipDir` を使うオフライン導入 |
+
+### 動かすのに必須
 
 | 項目 | 要件 | 備考 |
 |---|---|---|
-| OS | Windows 10/11 | strcodec が `.cmd` ランチャーと Windows 版の `clemb.exe` を使う |
-| PowerShell | 5.1 以上（Windows 標準） | |
-| Python | **3.12 以上**（ibm-docs を入れる場合）。それ以外は 3.10 以上。**64bit 必須** | python.org 版を推奨。PATH で `python` が動くこと |
-| VC++ ランタイム | 2015–2022（x64） | python.org 版の Python なら同梱 |
-| pip | `python -m pip` が動くこと | MCP の依存パッケージの導入に使う |
-| Bob | IBM Bob IDE | `%USERPROFILE%\.bob` が無ければスクリプトが作る |
-| ネットワーク | 下の「到達先」 | 社内プロキシ環境では要確認 |
+| IBM Bob | IDE が入っていること | `%USERPROFILE%\.bob` が無ければ、スクリプトが作る |
+| SPSS Modeler Client | 18.5 以上 | `clemb.exe` を使う。無い PC では導入は進むが、ストリームの処理ができない |
 
-### 実行に必要（導入は進むが、無いと動かない）
-
-| 項目 | 要件 | 備考 |
-|---|---|---|
-| SPSS Modeler Client | 18.5 以上 | `clemb.exe` を使う。無い PC では、ストリームの処理ができない |
-| Modeler Server | 任意 | 使う場合は `spss-clemb-mcp\config.json` に接続情報を手で記入する |
-
-Git、Node.js、uv、管理者権限は不要です。
+Git、Node.js、管理者権限は不要です。
 
 ### ネットワーク到達先（`-Check` で確認）
 
@@ -43,7 +41,7 @@ Git、Node.js、uv、管理者権限は不要です。
 | `github.com`、`codeload.github.com` | リポジトリ zip |
 | `raw.githubusercontent.com` | spss-stream-build の SKILL.md |
 | `pypi.org`、`files.pythonhosted.org` | pip パッケージ |
-| `cdn.playwright.dev` | ibm-docs 用の Chromium（約 150MB） |
+| `cdn.playwright.dev` | ibm-docs 用の Chromium |
 | `docs.ibm.com` ほか | ibm-docs の実行時アクセス |
 
 ## 導入
@@ -129,21 +127,18 @@ Unblock-File .\Install-BobSpssGlobal.ps1
 
 ## 依存パッケージ
 
-`pip install -e .` が自動で入れます。手でのインストールは不要です。
+スクリプトが `pip` で自動的に入れます。手でのインストールは不要です。
 
 | パッケージ | 使う側 | 用途 |
 |---|---|---|
-| mcp 2.0.0 以上 | 両方の MCP | MCP SDK |
-| requests、beautifulsoup4、lxml | ibm-docs | HTML の取得と解析 |
-| playwright | ibm-docs | ブラウザ自動操作（動的ページ用） |
-| pyyaml | ibm-docs | `products.yaml` の読み込み |
+| mcp（2.x） | 両方の MCP | MCP SDK |
+| requests、beautifulsoup4、lxml、pyyaml | ibm-docs | IBM Docs の取得と解析 |
+| playwright | ibm-docs | ブラウザ自動操作 |
 
-- strcodec 本体は、Python 標準ライブラリだけで動きます。
-- Windows では、mcp が pywin32 を連れてきます。
-- Python 3.10〜3.14 の win_amd64 用ビルド済み wheel が、全パッケージにあります。Visual Studio や C コンパイラは不要です。
-- **32bit の Python は使えません。** スクリプトが 64bit を確認し、32bit なら止めます。
-- VC++ 再頒布可能パッケージが無い PC（Microsoft Store 版や埋め込み版の Python など）では、`ImportError: DLL load failed` になります。<https://aka.ms/vs/17/release/vc_redist.x64.exe> を入れてください（管理者権限が必要）。
-- Playwright の Chromium は、`%LOCALAPPDATA%\ms-playwright\` に取得します（約 700MB。管理者権限は不要）。Python パッケージと合わせて、空き 2GB 程度が目安です。
+- Playwright の Chromium も、スクリプトが `%LOCALAPPDATA%\ms-playwright\` に取得します（約 700MB）。
+- strcodec 本体は、Python の標準ライブラリだけで動きます。
+- ビルドツールは不要です。全パッケージに、Windows 64bit 用のビルド済み wheel があります。
+- 空き容量は、2GB 程度が目安です。
 
 ## 更新とセキュリティ
 

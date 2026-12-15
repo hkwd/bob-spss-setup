@@ -117,7 +117,8 @@ function Get-ClembCandidates {
 # Resolution order: -ClembPath > -ModelerVersion > env SPSS_MODELER_CLEMB_PATH > newest installed client.
 function Find-Clemb {
     if ($ClembPath) { return $ClembPath }
-    $all = Get-ClembCandidates
+    # @() is required: a function that returns a single object hands back the object itself (no .Count / [0] in PS 5.1)
+    $all = @(Get-ClembCandidates)
     if ($ModelerVersion) {
         $hit = $all | Where-Object { $_.Name -eq $ModelerVersion } | Select-Object -First 1
         if ($hit) { return $hit.Path }
@@ -176,7 +177,7 @@ function Test-Prereq {
     $git = Get-Command git -ErrorAction SilentlyContinue
     if ($git) { Add-Result 'Git' 'INFO' 'present, but NOT used by this script' } else { Add-Result 'Git' 'INFO' 'not installed - not needed' }
 
-    $all = Get-ClembCandidates
+    $all = @(Get-ClembCandidates)
     foreach ($c in $all) {
         $tag = if ($c.Version -ge [version]'18.5') { 'supported by strcodec (18.5+)' } else { 'older than 18.5: strcodec not supported' }
         Add-Result "Modeler client $($c.Name)" 'INFO' "$($c.Path)  [$tag]"

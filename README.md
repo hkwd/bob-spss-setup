@@ -135,11 +135,38 @@ cd "$env:USERPROFILE\.bob\skills\spss-stream-build"
 git remote add upstream https://github.com/hkwd/spss-stream-build.git   # 初回だけ
 git fetch upstream
 
-# 元（あなたが直す前の配布版）、上流の最新、あなたの版
-git show <元のコミット>:SKILL.md > "$env:TEMP\base.md"
-git show upstream/main:SKILL.md  > "$env:TEMP\theirs.md"
+# 元（あなたが直す前の配布版）と、上流の最新を、ファイルに取り出す
+cmd /c "git show <元のコミット>:SKILL.md > %TEMP%\base.md"
+cmd /c "git show upstream/main:SKILL.md > %TEMP%\theirs.md"
+
+# あなたの SKILL.md に、上流の更新を合わせる
 git merge-file SKILL.md "$env:TEMP\base.md" "$env:TEMP\theirs.md"
 ```
+
+**取り出しに `cmd /c` を使う理由:** Windows PowerShell 5.1 の `>` は、出力を UTF-16 で書きます。その `base.md` を `git merge-file` に渡すと、`Cannot merge binary files` で失敗します。`cmd /c` 経由なら、バイトがそのまま書かれます。PowerShell 7 では、`>` が UTF-8 で書くので、`cmd /c` は要りません。
+
+#### 実行例
+
+配布版（`a3529a3`）を自分で直した（末尾にメモを足した）場合の例です。
+
+```powershell
+PS> git log upstream/main --oneline
+68aab6f Rename to spss-stream-build; broaden description to cover streams without models
+a3529a3 Initial release
+
+PS> cmd /c "git show a3529a3:SKILL.md > %TEMP%\base.md"
+PS> cmd /c "git show upstream/main:SKILL.md > %TEMP%\theirs.md"
+PS> git merge-file SKILL.md "$env:TEMP\base.md" "$env:TEMP\theirs.md"
+PS> $LASTEXITCODE
+0
+PS> git diff --stat
+ SKILL.md | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+```
+
+終了コードが 0 なら、衝突なしで合わさっています。`git diff --stat` に出るのは、上流で変わった 8 行（スキル名と description の変更）だけで、自分で足したメモは、そのまま残っています。
+
+衝突したときは、終了コードが正の数（衝突の数）になり、SKILL.md に `<<<<<<<`、`=======`、`>>>>>>>` が入ります。直したところを見比べて、手で解消してください。
 
 - `<元のコミット>` は、あなたが直す前の配布版にあたる、上流のコミットです。`git log upstream/main --oneline` で探します。初めて取り込むときは、導入した時期に近いものを選びます。
 - 終了コードが 0 なら、あなたの直した内容と上流の更新が、そのまま合わさります。正の数は衝突の数で、SKILL.md に `<<<<<<<`、`=======`、`>>>>>>>` が入るので、直したところを確認して手で解消してください。
